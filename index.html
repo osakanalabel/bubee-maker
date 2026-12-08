@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ブベーメーカー</title>
+<style>
+  :root {
+    --bg: #0f131b;
+    --panel: #1b2130;
+    --line: #2b3346;
+    --text: #e8ebf2;
+    --muted: #9aa3b5;
+    --accent: #f5c400;
+    --accent-fg: #2a2200;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.6 system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", sans-serif;
+  }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 17px; margin: 28px 0 10px; }
+  .lead { color: var(--muted); margin: 0 0 20px; }
+  button {
+    font: inherit;
+    font-weight: 700;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: #252d3f;
+    color: var(--text);
+    padding: 6px 14px;
+    cursor: pointer;
+  }
+  button:disabled { opacity: 0.35; cursor: default; }
+  button.play { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); min-width: 52px; }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 16px;
+  }
+  .sliders { display: grid; gap: 12px; }
+  .slider { display: grid; grid-template-columns: 9em 1fr 8.5em; gap: 10px; align-items: center; }
+  .slider output { text-align: right; font-variant-numeric: tabular-nums; }
+  input[type="range"] { width: 100%; accent-color: var(--accent); }
+  .bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .sep { color: var(--muted); font-size: 13px; font-weight: 700; border-top: 1px solid var(--line); padding-top: 10px; margin-top: 2px; }
+  .banks { display: grid; gap: 8px; }
+  .bank {
+    display: grid;
+    grid-template-columns: 1.5em auto 1fr auto auto auto;
+    gap: 8px;
+    align-items: center;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 8px 12px;
+  }
+  .bank.is-current { border-color: var(--accent); }
+  .bank-no { color: var(--muted); font-variant-numeric: tabular-nums; text-align: center; }
+  .bank input[type="text"] {
+    width: 100%;
+    font: inherit;
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 4px 8px;
+  }
+  .bank input[type="text"]::placeholder { color: #5d6679; }
+  .status { color: var(--muted); font-size: 14px; }
+  @media (max-width: 560px) {
+    .slider { grid-template-columns: 1fr 8.5em; }
+    .slider input { grid-column: 1 / -1; grid-row: 2; }
+    .bank { grid-template-columns: 1.5em auto 1fr; }
+    .bank .bank-actions { grid-column: 1 / -1; display: flex; gap: 8px; justify-content: flex-end; }
+  }
+  @media (min-width: 561px) {
+    .bank .bank-actions { display: contents; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>ブベーメーカー</h1>
+  <p class="lead">スライダーで「ブベー」を作り、▶ で鳴らします。気に入った音は名前を付けて保存できます（このブラウザに残ります）。</p>
+
+  <div class="panel sliders">
+    <label class="slider"><span>ブの高さ</span><input id="pitch" type="range" min="1" max="2.5" step="0.01"><output id="pitch-out"></output></label>
+    <label class="slider"><span>ベーの高さ（ブから半音）</span><input id="rel" type="range" min="-6" max="7" step="0.1"><output id="rel-out"></output></label>
+    <label class="slider"><span>「ブ」の長さ</span><input id="bulen" type="range" min="0.03" max="0.15" step="0.01"><output id="bulen-out"></output></label>
+    <label class="slider"><span>「ベー」の上がり下がり</span><input id="bend" type="range" min="-20" max="20" step="1"><output id="bend-out"></output></label>
+    <label class="slider"><span>「ベー」の長さ</span><input id="length" type="range" min="0.2" max="1.2" step="0.05"><output id="length-out"></output></label>
+    <label class="slider"><span>濁り（2音のずれ）</span><input id="detune" type="range" min="0" max="10" step="0.5"><output id="detune-out"></output></label>
+    <label class="slider"><span>音量</span><input id="volume" type="range" min="0.5" max="1.5" step="0.05"><output id="volume-out"></output></label>
+    <div class="sep">響き</div>
+    <label class="slider"><span>残響の量</span><input id="reverb" type="range" min="0" max="100" step="5"><output id="reverb-out"></output></label>
+    <label class="slider"><span>残響の長さ</span><input id="reverbLen" type="range" min="0.2" max="3" step="0.1"><output id="reverbLen-out"></output></label>
+    <label class="slider"><span>エコーの量</span><input id="echo" type="range" min="0" max="100" step="5"><output id="echo-out"></output></label>
+    <label class="slider"><span>エコーの間隔</span><input id="echoTime" type="range" min="0.05" max="0.6" step="0.01"><output id="echoTime-out"></output></label>
+    <label class="slider"><span>エコーの繰り返し</span><input id="echoFb" type="range" min="0" max="80" step="5"><output id="echoFb-out"></output></label>
+    <div class="bar">
+      <button id="play" class="play" type="button">▶</button>
+      <button id="wav" type="button">WAV で保存</button>
+      <span id="wav-status" class="status"></span>
+    </div>
+  </div>
+
+  <h2>保存したブベ</h2>
+  <div id="banks" class="banks"></div>
+  <p id="bank-status" class="status"></p>
+</main>
+
+<script>
+  /**
+   * スライダーの値
+   *   pitch：ブの高さ（110Hz の何倍）、rel：ベーの高さ（ブから半音いくつ上。マイナスなら下）、
+   *   bulen：ブの秒数、bend：ベーの高さの変化（%。プラスで上がる、マイナスで下がる）、length：ベーの秒数、
+   *   detune：ベーの2音のずれ（Hz。ベーが 86Hz のときの値で、高さに比例させる）、volume：音量の倍率、
+   *   reverb：残響の量（%）、reverbLen：残響の長さ（秒）、
+   *   echo：エコーの量（%）、echoTime：エコーの間隔（秒）、echoFb：エコーの繰り返し（%。1回ごとに残す音量）
+   */
+  const KEYS = ['pitch', 'rel', 'bulen', 'bend', 'length', 'detune', 'volume', 'reverb', 'reverbLen', 'echo', 'echoTime', 'echoFb'];
+
+  /** 最初の値：100game のミス音（試聴ページのサンプル B4）。響きはなし */
+  const DEFAULT = {
+    pitch: 1.25, rel: 2, bulen: 0.1, bend: 0, length: 0.5, detune: 4, volume: 1,
+    reverb: 0, reverbLen: 1.2, echo: 0, echoTime: 0.2, echoFb: 40,
+  };
+  /** 響きのキー。これより前に保存したブベには入っていないので、読み込むときに DEFAULT の値で埋める */
+  const EFFECT_KEYS = ['reverb', 'reverbLen', 'echo', 'echoTime', 'echoFb'];
+
+  const BASE_BU = 110;
+  const BANK_COUNT = 8;
+  const STORAGE_KEY = 'bubee-maker.banks.v1';
+
+  // ---------- 音 ----------
+  let ctx = null;
+
+  function tone(c, out, freq, duration, { type = 'sine', gain = 0.2, delay = 0, slideTo = null, hold = 0 } = {}) {
+    const t = c.currentTime + delay;
+    const osc = c.createOscillator();
+    const amp = c.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    if (slideTo && slideTo !== freq) osc.frequency.exponentialRampToValueAtTime(slideTo, t + duration);
+    amp.gain.setValueAtTime(0.0001, t);
+    amp.gain.exponentialRampToValueAtTime(gain, t + 0.006);
+    if (hold > 0) amp.gain.setValueAtTime(gain, t + Math.min(hold, duration));
+    amp.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+    osc.connect(amp);
+    amp.connect(out);
+    osc.start(t);
+    osc.stop(t + duration + 0.03);
+  }
+
+  const NOTE_NAMES = ['ド', 'ド♯', 'レ', 'レ♯', 'ミ', 'ファ', 'ファ♯', 'ソ', 'ソ♯', 'ラ', 'ラ♯', 'シ'];
+  /** 一番近い音名（C4 = 261.63Hz を基準に 12平均律で） */
+  function noteName(freq) {
+    const n = Math.round(12 * Math.log2(freq / 261.63));
+    return NOTE_NAMES[((n % 12) + 12) % 12];
+  }
+
+  /** 計算した周波数など（文字列にも使う） */
+  function params(p) {
+    const bu = BASE_BU * p.pitch;
+    const center = bu * Math.pow(2, p.rel / 12);
+    const half = (p.detune * (center / 86)) / 2; // ずれは高さに比例させる（86Hz のとき detune Hz）
+    return {
+      bu: Math.round(bu),
+      center: Math.round(center),
+      be: [Math.round(center - half), Math.round(center + half)],
+      buHold: Math.max(0, p.bulen - 0.03), // ブは終わりの 0.03秒で消える
+      beDelay: p.bulen + 0.02, // ベーはブが終わってから 0.02秒あと
+      // ベーは終わりの 0.23秒で消える。短いベーでは、消える時間も短くする（長さの 45% まで）
+      hold: Math.max(0, p.length - Math.min(0.23, p.length * 0.45)),
+      slideRate: 1 + p.bend / 100,
+      gain: { bu: 0.07 * p.volume, be: 0.065 * p.volume },
+    };
+  }
+
+  /** 再現できるように、決まった並びの乱数を使う（mulberry32） */
+  function seededRandom(seed) {
+    return () => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  /**
+   * 残響の元（インパルス応答）：-1〜1 のノイズを (1 - t/長さ)^2 で小さくしていく。左右で別の並びにする。
+   * 同じ長さなら毎回同じ響きになるよう、シードは固定（左 1、右 2）
+   */
+  const impulseCache = new Map();
+  function impulse(c, seconds) {
+    const key = `${c.sampleRate}:${seconds.toFixed(2)}`;
+    if (impulseCache.has(key)) return impulseCache.get(key);
+    const n = Math.max(1, Math.round(c.sampleRate * seconds));
+    const buf = c.createBuffer(2, n, c.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const data = buf.getChannelData(ch);
+      const rand = seededRandom(ch + 1);
+      for (let i = 0; i < n; i++) data[i] = (rand() * 2 - 1) * Math.pow(1 - i / n, 2);
+    }
+    impulseCache.set(key, buf);
+    return buf;
+  }
+
+  /**
+   * 音を組み立てる（スピーカーで鳴らすときも、WAV に書き出すときも同じ）。ブとベーをまとめる入口（input）から、
+   *   そのままの音 → 出口
+   *   残響：ConvolverNode → 量のゲイン → 出口
+   *   エコー：DelayNode（出口を繰り返しのゲインで DelayNode に戻す）→ 量のゲイン → 出口
+   * の3つに分ける。作ったノードを返す（鳴り終わったら外すため）
+   */
+  function render(c, p) {
+    const q = params(p);
+    const input = c.createGain();
+    const nodes = [input];
+    input.connect(c.destination);
+
+    if (p.reverb > 0) {
+      const conv = c.createConvolver();
+      conv.buffer = impulse(c, p.reverbLen);
+      const wet = c.createGain();
+      wet.gain.value = p.reverb / 100;
+      input.connect(conv);
+      conv.connect(wet);
+      wet.connect(c.destination);
+      nodes.push(conv, wet);
+    }
+    if (p.echo > 0) {
+      const delay = c.createDelay(1);
+      delay.delayTime.value = p.echoTime;
+      const fb = c.createGain();
+      fb.gain.value = p.echoFb / 100;
+      const wet = c.createGain();
+      wet.gain.value = p.echo / 100;
+      input.connect(delay);
+      delay.connect(fb);
+      fb.connect(delay);
+      delay.connect(wet);
+      wet.connect(c.destination);
+      nodes.push(delay, fb, wet);
+    }
+
+    tone(c, input, q.bu, p.bulen, { type: 'square', gain: q.gain.bu, hold: q.buHold });
+    for (const f of q.be) {
+      tone(c, input, f, p.length, { type: 'sawtooth', gain: q.gain.be, delay: q.beDelay, hold: q.hold, slideTo: f * q.slideRate });
+    }
+    return nodes;
+  }
+
+  function play(p) {
+    if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (ctx.state === 'suspended') ctx.resume();
+    const nodes = render(ctx, p);
+    setTimeout(() => nodes.forEach((n) => n.disconnect()), tailSeconds(p) * 1000 + 200);
+  }
+
+  // ---------- WAV ----------
+  const WAV_RATE = 44100;
+
+  /** 音を最後の響きまで書き出し、16bit ステレオの WAV にする */
+  async function renderWav(p) {
+    const length = Math.ceil((tailSeconds(p) + 0.05) * WAV_RATE);
+    const OfflineCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    const off = new OfflineCtx(2, length, WAV_RATE);
+    render(off, p);
+    const buf = await off.startRendering();
+    return encodeWav(buf);
+  }
+
+  function encodeWav(buf) {
+    const channels = buf.numberOfChannels;
+    const frames = buf.length;
+    const dataSize = frames * channels * 2;
+    const view = new DataView(new ArrayBuffer(44 + dataSize));
+    const text = (at, str) => { for (let i = 0; i < str.length; i++) view.setUint8(at + i, str.charCodeAt(i)); };
+    text(0, 'RIFF');
+    view.setUint32(4, 36 + dataSize, true);
+    text(8, 'WAVE');
+    text(12, 'fmt ');
+    view.setUint32(16, 16, true); // fmt の大きさ
+    view.setUint16(20, 1, true); // PCM
+    view.setUint16(22, channels, true);
+    view.setUint32(24, buf.sampleRate, true);
+    view.setUint32(28, buf.sampleRate * channels * 2, true); // 1秒のバイト数
+    view.setUint16(32, channels * 2, true); // 1フレームのバイト数
+    view.setUint16(34, 16, true); // 16bit
+    text(36, 'data');
+    view.setUint32(40, dataSize, true);
+    const data = Array.from({ length: channels }, (_, ch) => buf.getChannelData(ch));
+    let at = 44;
+    for (let i = 0; i < frames; i++) {
+      for (let ch = 0; ch < channels; ch++) {
+        const v = Math.max(-1, Math.min(1, data[ch][i]));
+        view.setInt16(at, v < 0 ? v * 0x8000 : v * 0x7fff, true);
+        at += 2;
+      }
+    }
+    return new Blob([view], { type: 'audio/wav' });
+  }
+
+  /** ファイル名：保存したブベと同じ値なら、その名前を使う */
+  function wavName(p) {
+    const b = banks.find((x) => x.p && sameValues(x.p, p) && x.name.trim());
+    const base = b ? b.name.trim().replace(/[\\/:*?"<>|]/g, '_') : 'bubee';
+    return `${base}.wav`;
+  }
+
+  async function downloadWav(p) {
+    const status = document.getElementById('wav-status');
+    try {
+      const blob = await renderWav(p);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = wavName(p);
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      status.textContent = 'WAV を作れませんでした';
+      setTimeout(() => (status.textContent = ''), 2500);
+    }
+  }
+
+  /** 鳴り終わるまでの秒数（エコーは 1/1000 まで小さくなるまで。長くても 10秒で切る） */
+  function tailSeconds(p) {
+    const sound = params(p).beDelay + p.length + 0.03;
+    const reverb = p.reverb > 0 ? p.reverbLen : 0;
+    const repeats = p.echoFb > 0 ? Math.ceil(Math.log(0.001) / Math.log(p.echoFb / 100)) : 1;
+    const echo = p.echo > 0 ? p.echoTime * repeats : 0;
+    return Math.min(10, sound + reverb + echo);
+  }
+
+  // ---------- スライダー ----------
+  const FORMAT = {
+    pitch: (v) => { const f = BASE_BU * v; return `${Math.round(f)}Hz ${noteName(f)}`; },
+    rel: (v) => { const q = params(current()); return `${v > 0 ? '+' : ''}${v}　${noteName(q.center)}`; },
+    bulen: (v) => `${v.toFixed(2)}秒`,
+    bend: (v) => (v > 0 ? `${v}% 上がる` : v < 0 ? `${-v}% 下がる` : '平坦'),
+    length: (v) => `${v.toFixed(2)}秒`,
+    detune: (v) => `${v}Hz`,
+    volume: (v) => `${v.toFixed(2)}倍`,
+    reverb: (v) => (v > 0 ? `${v}%` : 'なし'),
+    reverbLen: (v) => `${v.toFixed(1)}秒`,
+    echo: (v) => (v > 0 ? `${v}%` : 'なし'),
+    echoTime: (v) => `${v.toFixed(2)}秒`,
+    echoFb: (v) => `${v}%`,
+  };
+
+  function current() {
+    const p = {};
+    for (const k of KEYS) p[k] = Number(document.getElementById(k).value);
+    return p;
+  }
+
+  function setSliders(p) {
+    for (const k of KEYS) document.getElementById(k).value = p[k];
+    update();
+  }
+
+  const sameValues = (a, b) => KEYS.every((k) => a[k] === b[k]);
+
+  // ---------- バンク ----------
+  /** banks[i] = { name: string, p: スライダーの値 | null } */
+  let banks = loadBanks();
+
+  function loadBanks() {
+    let saved = [];
+    try {
+      saved = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+    } catch {
+      saved = [];
+    }
+    return Array.from({ length: BANK_COUNT }, (_, i) => {
+      const b = saved[i];
+      // 古い形（slide：プラスで下がる）を bend に直す
+      if (b && b.p && typeof b.p.slide === 'number' && typeof b.p.bend !== 'number') { b.p.bend = -b.p.slide; delete b.p.slide; }
+      // 響きを足す前に保存したものは、響きなし（DEFAULT の値）にする
+      if (b && b.p) for (const k of EFFECT_KEYS) if (typeof b.p[k] !== 'number') b.p[k] = DEFAULT[k];
+      const ok = b && b.p && KEYS.every((k) => typeof b.p[k] === 'number');
+      return { name: (b && typeof b.name === 'string') ? b.name : '', p: ok ? b.p : null };
+    });
+  }
+
+  function saveBanks() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(banks));
+      return true;
+    } catch {
+      showBankStatus('保存できませんでした（このブラウザでは保存が使えないようです）');
+      return false;
+    }
+  }
+
+  let bankStatusTimer = null;
+  function showBankStatus(text) {
+    const el = document.getElementById('bank-status');
+    el.textContent = text;
+    clearTimeout(bankStatusTimer);
+    bankStatusTimer = setTimeout(() => (el.textContent = ''), 2500);
+  }
+
+  const bankLabel = (i) => `${i + 1}番${banks[i].name ? `「${banks[i].name}」` : ''}`;
+
+  const bankRows = [];
+  function buildBanks() {
+    const list = document.getElementById('banks');
+    for (let i = 0; i < BANK_COUNT; i++) {
+      const row = document.createElement('div');
+      row.className = 'bank';
+
+      const no = document.createElement('span');
+      no.className = 'bank-no';
+      no.textContent = i + 1;
+
+      const playBtn = document.createElement('button');
+      playBtn.className = 'play';
+      playBtn.type = 'button';
+      playBtn.textContent = '▶';
+      playBtn.addEventListener('click', () => banks[i].p && play(banks[i].p));
+
+      const name = document.createElement('input');
+      name.type = 'text';
+      name.placeholder = '名前';
+      name.maxLength = 40;
+      name.value = banks[i].name;
+      name.addEventListener('input', () => {
+        banks[i].name = name.value;
+        saveBanks();
+        update();
+      });
+
+      const actions = document.createElement('div');
+      actions.className = 'bank-actions';
+
+      const load = document.createElement('button');
+      load.type = 'button';
+      load.textContent = '呼び出す';
+      load.addEventListener('click', () => {
+        if (!banks[i].p) return;
+        setSliders(banks[i].p);
+        play(banks[i].p);
+      });
+
+      const store = document.createElement('button');
+      store.type = 'button';
+      store.textContent = '保存';
+      store.addEventListener('click', () => {
+        const p = current();
+        if (banks[i].p && !sameValues(banks[i].p, p) && !confirm(`${bankLabel(i)}を今のスライダーの値で上書きしますか？`)) return;
+        banks[i].p = p;
+        if (saveBanks()) showBankStatus(`${bankLabel(i)}に保存しました`);
+        update();
+      });
+
+      const clear = document.createElement('button');
+      clear.type = 'button';
+      clear.textContent = '消す';
+      clear.addEventListener('click', () => {
+        if (!confirm(`${bankLabel(i)}を消しますか？`)) return;
+        banks[i] = { name: '', p: null };
+        name.value = '';
+        saveBanks();
+        update();
+      });
+
+      actions.append(load, store, clear);
+      row.append(no, playBtn, name, actions);
+      list.append(row);
+      bankRows.push({ row, playBtn, load, clear, name });
+    }
+  }
+
+  function updateBanks(p) {
+    banks.forEach((b, i) => {
+      const r = bankRows[i];
+      const empty = !b.p && !b.name;
+      r.playBtn.disabled = !b.p;
+      r.load.disabled = !b.p;
+      r.clear.disabled = empty;
+      r.row.classList.toggle('is-current', !!b.p && sameValues(b.p, p));
+    });
+  }
+
+  // ---------- 画面の更新 ----------
+  function update() {
+    const p = current();
+    for (const k of KEYS) document.getElementById(`${k}-out`).textContent = FORMAT[k](p[k]);
+    updateBanks(p);
+  }
+
+  buildBanks();
+  for (const k of KEYS) document.getElementById(k).addEventListener('input', update);
+  document.getElementById('play').addEventListener('click', () => play(current()));
+  document.getElementById('wav').addEventListener('click', () => downloadWav(current()));
+  setSliders(DEFAULT);
+</script>
+</body>
+</html>
