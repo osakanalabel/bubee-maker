@@ -77,6 +77,10 @@
     pointer-events: none;
   }
   .bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  /* おすすめ（試しに置いている。やめるときは、この CSS と「おすすめ」の HTML・JS をまとめて消す） */
+  .presets { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 12px; }
+  .presets-label { color: var(--muted); font-size: 14px; margin-right: 4px; }
+  .preset.is-current { border-color: var(--accent); color: var(--accent); }
   .sep { color: var(--muted); font-size: 13px; font-weight: 700; border-top: 1px solid var(--line); padding-top: 10px; margin-top: 2px; }
   .banks { display: grid; gap: 8px; }
   .bank {
@@ -117,6 +121,8 @@
 <main>
   <h1>ブベメーカー</h1>
   <p class="lead">スライダーを動かして、ミス音「ブベー」を作る。気に入った音には名前を付けて、このブラウザに保存しておける。</p>
+
+  <div id="presets" class="presets"><span class="presets-label">おすすめ</span></div>
 
   <div class="panel sliders">
     <label class="slider"><span>ブの高さ</span><span class="range"><input id="pitch" type="range" min="0.5" max="4" step="0.01"></span><output id="pitch-out"></output></label>
@@ -550,10 +556,41 @@
   }
 
   // ---------- 画面の更新 ----------
+  // ---------- おすすめ（試しに置いている） ----------
+  /** 押すとスライダーに入れて鳴らす。値は各スライダーの刻みに合わせる */
+  const PRESETS = [
+    // 100game に入れた音（DEFAULT と同じ）
+    { name: '定番', p: { ...DEFAULT } },
+    // 低めから短3度下がり、最後に沈む。薄くリバーブ
+    { name: 'しょんぼり', p: { ...DEFAULT, pitch: 1, rel: -3, bulen: 0.12, bend: -25, length: 0.9, detune: 5, reverb: 20, reverbLen: 1 } },
+    // 高く短い。ゲームのテンポを止めない軽さ
+    { name: 'プペ', p: { ...DEFAULT, pitch: 2.4, rel: 1, bulen: 0.05, length: 0.25, detune: 2, volume: 0.9 } },
+    // 低く長く大きく下がる。濁りを強め、リバーブとエコーで余韻を残す
+    { name: '大げさ', p: { ...DEFAULT, pitch: 0.8, rel: -5, bulen: 0.15, bend: -45, length: 1.6, detune: 12, volume: 1.1, reverb: 40, reverbLen: 2, echo: 30, echoTime: 0.25, echoFb: 35 } },
+  ];
+
+  const presetButtons = PRESETS.map((preset) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'preset';
+    btn.textContent = preset.name;
+    btn.addEventListener('click', () => {
+      setSliders(preset.p);
+      play(preset.p);
+    });
+    document.getElementById('presets').append(btn);
+    return btn;
+  });
+
+  function updatePresets(p) {
+    PRESETS.forEach((preset, i) => presetButtons[i].classList.toggle('is-current', sameValues(preset.p, p)));
+  }
+
   function update() {
     const p = current();
     for (const k of KEYS) document.getElementById(`${k}-out`).textContent = FORMAT[k](p[k]);
     updateBanks(p);
+    updatePresets(p);
   }
 
   buildBanks();
