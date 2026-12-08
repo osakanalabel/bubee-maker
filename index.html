@@ -136,7 +136,7 @@
     <label class="slider"><span>リバーブの量</span><span class="range"><input id="reverb" type="range" min="0" max="150" step="5"></span><output id="reverb-out"></output></label>
     <label class="slider"><span>リバーブの長さ</span><span class="range"><input id="reverbLen" type="range" min="0.1" max="6" step="0.1"></span><output id="reverbLen-out"></output></label>
     <label class="slider"><span>エコーの量</span><span class="range"><input id="echo" type="range" min="0" max="150" step="5"></span><output id="echo-out"></output></label>
-    <label class="slider"><span>エコーの間隔</span><span class="range"><input id="echoTime" type="range" min="0.02" max="1.5" step="0.01"></span><output id="echoTime-out"></output></label>
+    <label class="slider"><span>エコーの間隔</span><span class="range"><input id="echoTime" type="range" min="0.02" max="0.5" step="0.01"></span><output id="echoTime-out"></output></label>
     <label class="slider"><span>エコーの持続</span><span class="range"><input id="echoFb" type="range" min="0" max="95" step="5"></span><output id="echoFb-out"></output></label>
   </div>
 
@@ -276,7 +276,7 @@
       nodes.push(conv, wet);
     }
     if (p.echo > 0) {
-      const delay = c.createDelay(2);
+      const delay = c.createDelay(1);
       delay.delayTime.value = p.echoTime;
       const fb = c.createGain();
       fb.gain.value = p.echoFb / 100;
