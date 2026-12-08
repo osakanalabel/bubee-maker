@@ -21,7 +21,20 @@
     color: var(--text);
     font: 15px/1.6 system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", sans-serif;
   }
-  main { max-width: 760px; margin: 0 auto; padding: 32px 16px 64px; }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 16px 96px; }
+  .footer {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(15, 19, 27, 0.92);
+    border-top: 1px solid var(--line);
+    backdrop-filter: blur(6px);
+  }
+  .footer .bar { max-width: 760px; margin: 0 auto; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
+  .footer .play { min-width: 72px; }
+  .toggle { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); font-size: 14px; cursor: pointer; margin-left: auto; }
+  .toggle input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); cursor: pointer; }
   h1 { font-size: 22px; margin: 0 0 4px; }
   h2 { font-size: 17px; margin: 28px 0 10px; }
   .lead { color: var(--muted); margin: 0 0 20px; }
@@ -87,33 +100,37 @@
 <body>
 <main>
   <h1>ブベーメーカー</h1>
-  <p class="lead">スライダーで「ブベー」を作り、▶ で鳴らします。気に入った音は名前を付けて保存できます（このブラウザに残ります）。</p>
+  <p class="lead">スライダーでミス音「ブベー」を作れます。気に入った音は名前を付けて保存できます（保存先はこのブラウザです）。</p>
 
   <div class="panel sliders">
     <label class="slider"><span>ブの高さ</span><input id="pitch" type="range" min="1" max="2.5" step="0.01"><output id="pitch-out"></output></label>
-    <label class="slider"><span>ベーの高さ（ブから半音）</span><input id="rel" type="range" min="-6" max="7" step="0.1"><output id="rel-out"></output></label>
-    <label class="slider"><span>「ブ」の長さ</span><input id="bulen" type="range" min="0.03" max="0.15" step="0.01"><output id="bulen-out"></output></label>
-    <label class="slider"><span>「ベー」の上がり下がり</span><input id="bend" type="range" min="-20" max="20" step="1"><output id="bend-out"></output></label>
-    <label class="slider"><span>「ベー」の長さ</span><input id="length" type="range" min="0.2" max="1.2" step="0.05"><output id="length-out"></output></label>
-    <label class="slider"><span>濁り（2音のずれ）</span><input id="detune" type="range" min="0" max="10" step="0.5"><output id="detune-out"></output></label>
+    <label class="slider"><span>ベーの音程（ブとの差）</span><input id="rel" type="range" min="-6" max="7" step="0.1"><output id="rel-out"></output></label>
+    <label class="slider"><span>ブの長さ</span><input id="bulen" type="range" min="0.03" max="0.15" step="0.01"><output id="bulen-out"></output></label>
+    <label class="slider"><span>ベーの音程変化</span><input id="bend" type="range" min="-20" max="20" step="1"><output id="bend-out"></output></label>
+    <label class="slider"><span>ベーの長さ</span><input id="length" type="range" min="0.2" max="1.2" step="0.05"><output id="length-out"></output></label>
+    <label class="slider"><span>ベーの濁り</span><input id="detune" type="range" min="0" max="10" step="0.5"><output id="detune-out"></output></label>
     <label class="slider"><span>音量</span><input id="volume" type="range" min="0.5" max="1.5" step="0.05"><output id="volume-out"></output></label>
-    <div class="sep">響き</div>
-    <label class="slider"><span>残響の量</span><input id="reverb" type="range" min="0" max="100" step="5"><output id="reverb-out"></output></label>
-    <label class="slider"><span>残響の長さ</span><input id="reverbLen" type="range" min="0.2" max="3" step="0.1"><output id="reverbLen-out"></output></label>
+    <div class="sep">エフェクト</div>
+    <label class="slider"><span>リバーブの量</span><input id="reverb" type="range" min="0" max="100" step="5"><output id="reverb-out"></output></label>
+    <label class="slider"><span>リバーブの長さ</span><input id="reverbLen" type="range" min="0.2" max="3" step="0.1"><output id="reverbLen-out"></output></label>
     <label class="slider"><span>エコーの量</span><input id="echo" type="range" min="0" max="100" step="5"><output id="echo-out"></output></label>
     <label class="slider"><span>エコーの間隔</span><input id="echoTime" type="range" min="0.05" max="0.6" step="0.01"><output id="echoTime-out"></output></label>
-    <label class="slider"><span>エコーの繰り返し</span><input id="echoFb" type="range" min="0" max="80" step="5"><output id="echoFb-out"></output></label>
-    <div class="bar">
-      <button id="play" class="play" type="button">▶</button>
-      <button id="wav" type="button">WAV で保存</button>
-      <span id="wav-status" class="status"></span>
-    </div>
+    <label class="slider"><span>エコーの持続</span><input id="echoFb" type="range" min="0" max="80" step="5"><output id="echoFb-out"></output></label>
   </div>
 
   <h2>保存したブベ</h2>
   <div id="banks" class="banks"></div>
   <p id="bank-status" class="status"></p>
 </main>
+
+<footer class="footer">
+  <div class="bar">
+    <button id="play" class="play" type="button">▶</button>
+    <button id="wav" type="button">WAV ダウンロード</button>
+    <span id="wav-status" class="status"></span>
+    <label class="toggle"><input id="auto-play" type="checkbox">変更時に即再生</label>
+  </div>
+</footer>
 
 <script>
   /**
@@ -137,6 +154,7 @@
   const BASE_BU = 110;
   const BANK_COUNT = 8;
   const STORAGE_KEY = 'bubee-maker.banks.v1';
+  const AUTO_PLAY_KEY = 'bubee-maker.autoPlay';
 
   // ---------- 音 ----------
   let ctx = null;
@@ -328,7 +346,7 @@
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch {
-      status.textContent = 'WAV を作れませんでした';
+      status.textContent = 'WAV の作成に失敗しました';
       setTimeout(() => (status.textContent = ''), 2500);
     }
   }
@@ -345,15 +363,15 @@
   // ---------- スライダー ----------
   const FORMAT = {
     pitch: (v) => { const f = BASE_BU * v; return `${Math.round(f)}Hz ${noteName(f)}`; },
-    rel: (v) => { const q = params(current()); return `${v > 0 ? '+' : ''}${v}　${noteName(q.center)}`; },
+    rel: (v) => { const q = params(current()); return `半音 ${v > 0 ? '+' : ''}${v}（${noteName(q.center)}）`; },
     bulen: (v) => `${v.toFixed(2)}秒`,
-    bend: (v) => (v > 0 ? `${v}% 上がる` : v < 0 ? `${-v}% 下がる` : '平坦'),
+    bend: (v) => (v > 0 ? `${v}% 上昇` : v < 0 ? `${-v}% 下降` : 'なし'),
     length: (v) => `${v.toFixed(2)}秒`,
     detune: (v) => `${v}Hz`,
     volume: (v) => `${v.toFixed(2)}倍`,
-    reverb: (v) => (v > 0 ? `${v}%` : 'なし'),
+    reverb: (v) => (v > 0 ? `${v}%` : 'オフ'),
     reverbLen: (v) => `${v.toFixed(1)}秒`,
-    echo: (v) => (v > 0 ? `${v}%` : 'なし'),
+    echo: (v) => (v > 0 ? `${v}%` : 'オフ'),
     echoTime: (v) => `${v.toFixed(2)}秒`,
     echoFb: (v) => `${v}%`,
   };
@@ -398,7 +416,7 @@
       localStorage.setItem(STORAGE_KEY, JSON.stringify(banks));
       return true;
     } catch {
-      showBankStatus('保存できませんでした（このブラウザでは保存が使えないようです）');
+      showBankStatus('保存できませんでした。このブラウザでは保存機能を使えません');
       return false;
     }
   }
@@ -411,7 +429,7 @@
     bankStatusTimer = setTimeout(() => (el.textContent = ''), 2500);
   }
 
-  const bankLabel = (i) => `${i + 1}番${banks[i].name ? `「${banks[i].name}」` : ''}`;
+  const bankLabel = (i) => (banks[i].name ? `「${banks[i].name}」` : `${i + 1}番`);
 
   const bankRows = [];
   function buildBanks() {
@@ -432,7 +450,7 @@
 
       const name = document.createElement('input');
       name.type = 'text';
-      name.placeholder = '名前';
+      name.placeholder = '名前を入力';
       name.maxLength = 40;
       name.value = banks[i].name;
       name.addEventListener('input', () => {
@@ -446,7 +464,7 @@
 
       const load = document.createElement('button');
       load.type = 'button';
-      load.textContent = '呼び出す';
+      load.textContent = '読み込む';
       load.addEventListener('click', () => {
         if (!banks[i].p) return;
         setSliders(banks[i].p);
@@ -458,7 +476,7 @@
       store.textContent = '保存';
       store.addEventListener('click', () => {
         const p = current();
-        if (banks[i].p && !sameValues(banks[i].p, p) && !confirm(`${bankLabel(i)}を今のスライダーの値で上書きしますか？`)) return;
+        if (banks[i].p && !sameValues(banks[i].p, p) && !confirm(`${bankLabel(i)}を現在の設定で上書きしますか？`)) return;
         banks[i].p = p;
         if (saveBanks()) showBankStatus(`${bankLabel(i)}に保存しました`);
         update();
@@ -466,9 +484,9 @@
 
       const clear = document.createElement('button');
       clear.type = 'button';
-      clear.textContent = '消す';
+      clear.textContent = '削除';
       clear.addEventListener('click', () => {
-        if (!confirm(`${bankLabel(i)}を消しますか？`)) return;
+        if (!confirm(`${bankLabel(i)}を削除しますか？`)) return;
         banks[i] = { name: '', p: null };
         name.value = '';
         saveBanks();
@@ -502,6 +520,16 @@
 
   buildBanks();
   for (const k of KEYS) document.getElementById(k).addEventListener('input', update);
+
+  // 「動かしたら鳴らす」：スライダーから手を離したとき（change）に鳴らす。入/切はこのブラウザに残す
+  const autoPlay = document.getElementById('auto-play');
+  try { autoPlay.checked = localStorage.getItem(AUTO_PLAY_KEY) === '1'; } catch {}
+  autoPlay.addEventListener('change', () => {
+    try { localStorage.setItem(AUTO_PLAY_KEY, autoPlay.checked ? '1' : '0'); } catch {}
+  });
+  for (const k of KEYS) {
+    document.getElementById(k).addEventListener('change', () => autoPlay.checked && play(current()));
+  }
   document.getElementById('play').addEventListener('click', () => play(current()));
   document.getElementById('wav').addEventListener('click', () => downloadWav(current()));
   setSliders(DEFAULT);
