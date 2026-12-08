@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ブベーメーカー</title>
+<title>ブベメーカー</title>
 <style>
   :root {
     --bg: #0f131b;
@@ -59,7 +59,23 @@
   .sliders { display: grid; gap: 12px; }
   .slider { display: grid; grid-template-columns: 9em 1fr 8.5em; gap: 10px; align-items: center; }
   .slider output { text-align: right; font-variant-numeric: tabular-nums; }
-  input[type="range"] { width: 100%; accent-color: var(--accent); }
+  input[type="range"] { width: 100%; margin: 0; accent-color: var(--accent); }
+  .range { position: relative; display: block; }
+  .range input { position: relative; z-index: 1; }
+  /* 真ん中に意味のあるスライダー（0 が中央）に、中央の目印を引く。つまみが真ん中のとき、つまみの中心は入力欄の幅の 50% に来る */
+  .range.center::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 2px;
+    height: 22px;
+    transform: translate(-50%, -50%);
+    background: var(--muted);
+    opacity: 0.7;
+    border-radius: 1px;
+    pointer-events: none;
+  }
   .bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
   .sep { color: var(--muted); font-size: 13px; font-weight: 700; border-top: 1px solid var(--line); padding-top: 10px; margin-top: 2px; }
   .banks { display: grid; gap: 8px; }
@@ -88,7 +104,7 @@
   .status { color: var(--muted); font-size: 14px; }
   @media (max-width: 560px) {
     .slider { grid-template-columns: 1fr 8.5em; }
-    .slider input { grid-column: 1 / -1; grid-row: 2; }
+    .slider .range { grid-column: 1 / -1; grid-row: 2; }
     .bank { grid-template-columns: 1.5em auto 1fr; }
     .bank .bank-actions { grid-column: 1 / -1; display: flex; gap: 8px; justify-content: flex-end; }
   }
@@ -99,23 +115,23 @@
 </head>
 <body>
 <main>
-  <h1>ブベーメーカー</h1>
+  <h1>ブベメーカー</h1>
   <p class="lead">スライダーを動かして、ミス音「ブベー」を作る。気に入った音には名前を付けて、このブラウザに保存しておける。</p>
 
   <div class="panel sliders">
-    <label class="slider"><span>ブの高さ</span><input id="pitch" type="range" min="1" max="2.5" step="0.01"><output id="pitch-out"></output></label>
-    <label class="slider"><span>ベーの音程（ブとの差）</span><input id="rel" type="range" min="-6" max="7" step="0.1"><output id="rel-out"></output></label>
-    <label class="slider"><span>ブの長さ</span><input id="bulen" type="range" min="0.03" max="0.15" step="0.01"><output id="bulen-out"></output></label>
-    <label class="slider"><span>ベーの音程変化</span><input id="bend" type="range" min="-20" max="20" step="1"><output id="bend-out"></output></label>
-    <label class="slider"><span>ベーの長さ</span><input id="length" type="range" min="0.2" max="1.2" step="0.05"><output id="length-out"></output></label>
-    <label class="slider"><span>ベーの濁り</span><input id="detune" type="range" min="0" max="10" step="0.5"><output id="detune-out"></output></label>
-    <label class="slider"><span>音量</span><input id="volume" type="range" min="0.5" max="1.5" step="0.05"><output id="volume-out"></output></label>
+    <label class="slider"><span>ブの高さ</span><span class="range"><input id="pitch" type="range" min="0.5" max="4" step="0.01"></span><output id="pitch-out"></output></label>
+    <label class="slider"><span>ベーの音程（ブとの差）</span><span class="range center"><input id="rel" type="range" min="-12" max="12" step="0.1"></span><output id="rel-out"></output></label>
+    <label class="slider"><span>ブの長さ</span><span class="range"><input id="bulen" type="range" min="0.02" max="0.4" step="0.01"></span><output id="bulen-out"></output></label>
+    <label class="slider"><span>ベーの音程変化</span><span class="range center"><input id="bend" type="range" min="-50" max="50" step="1"></span><output id="bend-out"></output></label>
+    <label class="slider"><span>ベーの長さ</span><span class="range"><input id="length" type="range" min="0.1" max="2.5" step="0.05"></span><output id="length-out"></output></label>
+    <label class="slider"><span>ベーの濁り</span><span class="range"><input id="detune" type="range" min="0" max="30" step="0.5"></span><output id="detune-out"></output></label>
+    <label class="slider"><span>音量</span><span class="range"><input id="volume" type="range" min="0.1" max="2.5" step="0.05"></span><output id="volume-out"></output></label>
     <div class="sep">エフェクト</div>
-    <label class="slider"><span>リバーブの量</span><input id="reverb" type="range" min="0" max="100" step="5"><output id="reverb-out"></output></label>
-    <label class="slider"><span>リバーブの長さ</span><input id="reverbLen" type="range" min="0.2" max="3" step="0.1"><output id="reverbLen-out"></output></label>
-    <label class="slider"><span>エコーの量</span><input id="echo" type="range" min="0" max="100" step="5"><output id="echo-out"></output></label>
-    <label class="slider"><span>エコーの間隔</span><input id="echoTime" type="range" min="0.05" max="0.6" step="0.01"><output id="echoTime-out"></output></label>
-    <label class="slider"><span>エコーの持続</span><input id="echoFb" type="range" min="0" max="80" step="5"><output id="echoFb-out"></output></label>
+    <label class="slider"><span>リバーブの量</span><span class="range"><input id="reverb" type="range" min="0" max="150" step="5"></span><output id="reverb-out"></output></label>
+    <label class="slider"><span>リバーブの長さ</span><span class="range"><input id="reverbLen" type="range" min="0.1" max="6" step="0.1"></span><output id="reverbLen-out"></output></label>
+    <label class="slider"><span>エコーの量</span><span class="range"><input id="echo" type="range" min="0" max="150" step="5"></span><output id="echo-out"></output></label>
+    <label class="slider"><span>エコーの間隔</span><span class="range"><input id="echoTime" type="range" min="0.02" max="1.5" step="0.01"></span><output id="echoTime-out"></output></label>
+    <label class="slider"><span>エコーの持続</span><span class="range"><input id="echoFb" type="range" min="0" max="95" step="5"></span><output id="echoFb-out"></output></label>
   </div>
 
   <h2>保存したブベ</h2>
@@ -237,11 +253,11 @@
    *   エコーは DelayNode（出口を持続のゲインで DelayNode に戻す）→ 量のゲイン → 出口
    * の3つに分ける。作ったノードを返す（鳴り終わったら外すため）
    */
-  function render(c, p) {
+  function render(c, p, dest = c.destination) {
     const q = params(p);
     const input = c.createGain();
     const nodes = [input];
-    input.connect(c.destination);
+    input.connect(dest);
 
     if (p.reverb > 0) {
       const conv = c.createConvolver();
@@ -250,11 +266,11 @@
       wet.gain.value = p.reverb / 100;
       input.connect(conv);
       conv.connect(wet);
-      wet.connect(c.destination);
+      wet.connect(dest);
       nodes.push(conv, wet);
     }
     if (p.echo > 0) {
-      const delay = c.createDelay(1);
+      const delay = c.createDelay(2);
       delay.delayTime.value = p.echoTime;
       const fb = c.createGain();
       fb.gain.value = p.echoFb / 100;
@@ -264,7 +280,7 @@
       delay.connect(fb);
       fb.connect(delay);
       delay.connect(wet);
-      wet.connect(c.destination);
+      wet.connect(dest);
       nodes.push(delay, fb, wet);
     }
 
@@ -275,11 +291,33 @@
     return nodes;
   }
 
+  /** 鳴っているプレビュー。{ out: 出口の GainNode, nodes: 外すノード, timer: 鳴り終わりに外すタイマー } */
+  let preview = null;
+
+  /** 鳴っているプレビューを止める。プツッと鳴らないよう、20ms ほどで音量を下げてから外す */
+  function stopPreview() {
+    if (!preview) return;
+    const { out, nodes, timer } = preview;
+    preview = null;
+    clearTimeout(timer);
+    out.gain.setTargetAtTime(0, ctx.currentTime, 0.005);
+    setTimeout(() => [out, ...nodes].forEach((n) => n.disconnect()), 60);
+  }
+
+  /** 鳴らす。前のプレビューが鳴っていたら止めてから鳴らす */
   function play(p) {
     if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
     if (ctx.state === 'suspended') ctx.resume();
-    const nodes = render(ctx, p);
-    setTimeout(() => nodes.forEach((n) => n.disconnect()), tailSeconds(p) * 1000 + 200);
+    stopPreview();
+    const out = ctx.createGain();
+    out.connect(ctx.destination);
+    const nodes = render(ctx, p, out);
+    const current = { out, nodes, timer: 0 };
+    current.timer = setTimeout(() => {
+      [out, ...nodes].forEach((n) => n.disconnect());
+      if (preview === current) preview = null;
+    }, tailSeconds(p) * 1000 + 200);
+    preview = current;
   }
 
   // ---------- WAV ----------
@@ -351,13 +389,13 @@
     }
   }
 
-  /** 鳴り終わるまでの秒数（エコーは 1/1000 まで小さくなるまで。長くても 10秒で切る） */
+  /** 鳴り終わるまでの秒数（エコーは 1/1000 まで小さくなるまで。長くても 15秒で切る） */
   function tailSeconds(p) {
     const sound = params(p).beDelay + p.length + 0.03;
     const reverb = p.reverb > 0 ? p.reverbLen : 0;
     const repeats = p.echoFb > 0 ? Math.ceil(Math.log(0.001) / Math.log(p.echoFb / 100)) : 1;
     const echo = p.echo > 0 ? p.echoTime * repeats : 0;
-    return Math.min(10, sound + reverb + echo);
+    return Math.min(15, sound + reverb + echo);
   }
 
   // ---------- スライダー ----------
@@ -519,7 +557,13 @@
   }
 
   buildBanks();
-  for (const k of KEYS) document.getElementById(k).addEventListener('input', update);
+  for (const k of KEYS) {
+    // スライダーを動かしたら、鳴っているプレビューは止める
+    document.getElementById(k).addEventListener('input', () => {
+      stopPreview();
+      update();
+    });
+  }
 
   // 「変更時に即再生」がオンなら、スライダーから手を離したとき（change）に鳴らす。オンかオフかはこのブラウザに残す
   const autoPlay = document.getElementById('auto-play');
