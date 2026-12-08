@@ -15,21 +15,24 @@
     --accent-fg: #2a2200;
   }
   * { box-sizing: border-box; }
+  /* ダブルタップでの拡大を止める（ピンチでの拡大はできる） */
+  html { touch-action: manipulation; }
   body {
     margin: 0;
     background: var(--bg);
     color: var(--text);
     font: 15px/1.6 system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", sans-serif;
   }
-  main { max-width: 760px; margin: 0 auto; padding: 32px 16px 96px; }
+  /* 下の余白は、画面下に固定した帯（狭い画面では2段になる）に隠れない高さ */
+  main { max-width: 760px; margin: 0 auto; padding: 32px 16px calc(140px + env(safe-area-inset-bottom)); }
   .footer {
     position: fixed;
     left: 0;
     right: 0;
     bottom: 0;
-    background: rgba(15, 19, 27, 0.92);
+    z-index: 10; /* スライダー（.range input は z-index: 1）より手前に出す */
+    background: var(--bg);
     border-top: 1px solid var(--line);
-    backdrop-filter: blur(6px);
   }
   .footer .bar { max-width: 760px; margin: 0 auto; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
   .footer .play { min-width: 72px; }
@@ -98,6 +101,7 @@
   .bank input[type="text"] {
     width: 100%;
     font: inherit;
+    font-size: 16px; /* 16px 未満だと、iPhone では入力欄を押したときに画面が拡大される */
     background: var(--bg);
     color: var(--text);
     border: 1px solid var(--line);
