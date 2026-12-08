@@ -604,7 +604,9 @@
 
   // 「変更時に即再生」がオンなら、スライダーから手を離したとき（change）に鳴らす。オンかオフかはこのブラウザに残す
   const autoPlay = document.getElementById('auto-play');
-  try { autoPlay.checked = localStorage.getItem(AUTO_PLAY_KEY) === '1'; } catch {}
+  // まだ一度も切り替えていない（保存がない）ときはオン
+  autoPlay.checked = true;
+  try { autoPlay.checked = localStorage.getItem(AUTO_PLAY_KEY) !== '0'; } catch {}
   autoPlay.addEventListener('change', () => {
     try { localStorage.setItem(AUTO_PLAY_KEY, autoPlay.checked ? '1' : '0'); } catch {}
   });

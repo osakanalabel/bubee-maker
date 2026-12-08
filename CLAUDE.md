@@ -29,7 +29,7 @@ GitHub Pages で公開するかと、画面の方針（説明文をどこまで�
 - 元の `slide`（ベーの下がり幅、0〜20%、プラスで下がる）を `bend`（プラスで上がる）に替えた。localStorage に `slide` で入っている古いデータは、読み込むときに `bend = -slide` に直す
 - 「今の」という表現をやめ、高さを Hz と音名で表示する
 - 「プロンプトに貼る文字列」を外し、代わりに「WAV ダウンロード」ボタンを付けた（2026-12-08 に決定）
-- ▶ と「WAV ダウンロード」と「変更時に即再生」（オンなら、スライダーを離したときに鳴らす。オンかオフかは localStorage の `bubee-maker.autoPlay`）は、画面下に固定した帯に置く
+- ▶ と「WAV ダウンロード」と「変更時に即再生」（オンなら、スライダーを離したときに鳴らす。オンかオフかは localStorage の `bubee-maker.autoPlay`。保存がなければオン）は、画面下に固定した帯に置く
 - エフェクト（リバーブとエコー）を足した。キーは `reverb`, `reverbLen`, `echo`, `echoTime`, `echoFb`（`EFFECT_KEYS`）。初期値はオフ。これより前に保存したブベは、読み込むときにエフェクトのキーを DEFAULT の値で埋める
   - `render(c, p)` が音を組み立てる。入口の GainNode から、そのままの音・ConvolverNode・DelayNode（帰還つき）に分けて `c.destination` へつなぐ。`play()` は AudioContext で鳴らし、鳴り終わる時間（`tailSeconds()`）のあとでノードを外す。プレビューは1つだけ鳴らす。新しく鳴らすときと、スライダーを動かしたとき（input）は、`stopPreview()` で前の音を約20msでフェードアウトして止める（`render()` の出口にプレビューごとの GainNode を挟んである）。WAV は同じ `render()` を OfflineAudioContext（44.1kHz、2ch）に通して `encodeWav()` で 16bit PCM にする。鳴らす音と書き出す音を揃えるため、音の組み立ては `render()` の外に書かない
   - リバーブのインパルス応答は、mulberry32 の固定シード（左1・右2）のノイズを (1 - t/長さ)^2 で減らしたもの。長さごとにキャッシュする
