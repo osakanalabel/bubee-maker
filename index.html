@@ -100,7 +100,7 @@
 <body>
 <main>
   <h1>ブベーメーカー</h1>
-  <p class="lead">スライダーでミス音「ブベー」を作れます。気に入った音は名前を付けて保存できます（保存先はこのブラウザです）。</p>
+  <p class="lead">スライダーを動かして、ミス音「ブベー」を作る。気に入った音には名前を付けて、このブラウザに保存しておける。</p>
 
   <div class="panel sliders">
     <label class="slider"><span>ブの高さ</span><input id="pitch" type="range" min="1" max="2.5" step="0.01"><output id="pitch-out"></output></label>
@@ -138,17 +138,17 @@
    *   pitch：ブの高さ（110Hz の何倍）、rel：ベーの高さ（ブから半音いくつ上。マイナスなら下）、
    *   bulen：ブの秒数、bend：ベーの高さの変化（%。プラスで上がる、マイナスで下がる）、length：ベーの秒数、
    *   detune：ベーの2音のずれ（Hz。ベーが 86Hz のときの値で、高さに比例させる）、volume：音量の倍率、
-   *   reverb：残響の量（%）、reverbLen：残響の長さ（秒）、
-   *   echo：エコーの量（%）、echoTime：エコーの間隔（秒）、echoFb：エコーの繰り返し（%。1回ごとに残す音量）
+   *   reverb：リバーブの量（%）、reverbLen：リバーブの長さ（秒）、
+   *   echo：エコーの量（%）、echoTime：エコーの間隔（秒）、echoFb：エコーの持続（%。1回ごとに残す音量）
    */
   const KEYS = ['pitch', 'rel', 'bulen', 'bend', 'length', 'detune', 'volume', 'reverb', 'reverbLen', 'echo', 'echoTime', 'echoFb'];
 
-  /** 最初の値：100game のミス音（試聴ページのサンプル B4）。響きはなし */
+  /** 最初の値は 100game のミス音（試聴ページのサンプル B4）。エフェクトはオフ */
   const DEFAULT = {
     pitch: 1.25, rel: 2, bulen: 0.1, bend: 0, length: 0.5, detune: 4, volume: 1,
     reverb: 0, reverbLen: 1.2, echo: 0, echoTime: 0.2, echoFb: 40,
   };
-  /** 響きのキー。これより前に保存したブベには入っていないので、読み込むときに DEFAULT の値で埋める */
+  /** エフェクトのキー。エフェクトを足す前に保存したブベには入っていないので、読み込むときに DEFAULT の値で埋める */
   const EFFECT_KEYS = ['reverb', 'reverbLen', 'echo', 'echoTime', 'echoFb'];
 
   const BASE_BU = 110;
@@ -183,7 +183,7 @@
     return NOTE_NAMES[((n % 12) + 12) % 12];
   }
 
-  /** 計算した周波数など（文字列にも使う） */
+  /** スライダーの値から、周波数や遅れ、音量を計算する */
   function params(p) {
     const bu = BASE_BU * p.pitch;
     const center = bu * Math.pow(2, p.rel / 12);
@@ -212,8 +212,8 @@
   }
 
   /**
-   * 残響の元（インパルス応答）：-1〜1 のノイズを (1 - t/長さ)^2 で小さくしていく。左右で別の並びにする。
-   * 同じ長さなら毎回同じ響きになるよう、シードは固定（左 1、右 2）
+   * リバーブの元になるインパルス応答を作る。-1〜1 のノイズを (1 - t/長さ)^2 で小さくしていき、左右で別の並びにする。
+   * 同じ長さなら毎回同じ響きになるよう、シードは左 1、右 2 に固定してある
    */
   const impulseCache = new Map();
   function impulse(c, seconds) {
@@ -233,8 +233,8 @@
   /**
    * 音を組み立てる（スピーカーで鳴らすときも、WAV に書き出すときも同じ）。ブとベーをまとめる入口（input）から、
    *   そのままの音 → 出口
-   *   残響：ConvolverNode → 量のゲイン → 出口
-   *   エコー：DelayNode（出口を繰り返しのゲインで DelayNode に戻す）→ 量のゲイン → 出口
+   *   リバーブは ConvolverNode → 量のゲイン → 出口
+   *   エコーは DelayNode（出口を持続のゲインで DelayNode に戻す）→ 量のゲイン → 出口
    * の3つに分ける。作ったノードを返す（鳴り終わったら外すため）
    */
   function render(c, p) {
@@ -326,7 +326,7 @@
     return new Blob([view], { type: 'audio/wav' });
   }
 
-  /** ファイル名：保存したブベと同じ値なら、その名前を使う */
+  /** ファイル名を決める。保存したブベと同じ値なら、その名前を使う */
   function wavName(p) {
     const b = banks.find((x) => x.p && sameValues(x.p, p) && x.name.trim());
     const base = b ? b.name.trim().replace(/[\\/:*?"<>|]/g, '_') : 'bubee';
@@ -402,9 +402,9 @@
     }
     return Array.from({ length: BANK_COUNT }, (_, i) => {
       const b = saved[i];
-      // 古い形（slide：プラスで下がる）を bend に直す
+      // 古い形の slide（プラスで下がる）を bend に直す
       if (b && b.p && typeof b.p.slide === 'number' && typeof b.p.bend !== 'number') { b.p.bend = -b.p.slide; delete b.p.slide; }
-      // 響きを足す前に保存したものは、響きなし（DEFAULT の値）にする
+      // エフェクトを足す前に保存したものは、エフェクトをオフ（DEFAULT の値）にする
       if (b && b.p) for (const k of EFFECT_KEYS) if (typeof b.p[k] !== 'number') b.p[k] = DEFAULT[k];
       const ok = b && b.p && KEYS.every((k) => typeof b.p[k] === 'number');
       return { name: (b && typeof b.name === 'string') ? b.name : '', p: ok ? b.p : null };
@@ -521,7 +521,7 @@
   buildBanks();
   for (const k of KEYS) document.getElementById(k).addEventListener('input', update);
 
-  // 「動かしたら鳴らす」：スライダーから手を離したとき（change）に鳴らす。入/切はこのブラウザに残す
+  // 「変更時に即再生」がオンなら、スライダーから手を離したとき（change）に鳴らす。オンかオフかはこのブラウザに残す
   const autoPlay = document.getElementById('auto-play');
   try { autoPlay.checked = localStorage.getItem(AUTO_PLAY_KEY) === '1'; } catch {}
   autoPlay.addEventListener('change', () => {
