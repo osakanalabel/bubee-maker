@@ -31,8 +31,14 @@ GitHub Pages で公開するかと、画面の方針（説明文をどこまで�
 - 「プロンプトに貼る文字列」を外し、代わりに「WAV ダウンロード」ボタンを付けた（2026-12-08 に決定）
 - ▶ と「WAV ダウンロード」と「変更時に即再生」（オンなら、スライダーを離したときに鳴らす。オンかオフかは localStorage の `bubee-maker.autoPlay`。保存がなければオン）は、画面下に固定した帯に置く
 - エフェクト（リバーブとエコー）を足した。キーは `reverb`, `reverbLen`, `echo`, `echoTime`, `echoFb`（`EFFECT_KEYS`）。初期値はオフ。これより前に保存したブベは、読み込むときにエフェクトのキーを DEFAULT の値で埋める
-  - `render(c, p)` が音を組み立てる。入口の GainNode から、そのままの音・ConvolverNode・DelayNode（帰還つき）に分けて `c.destination` へつなぐ。`play()` は AudioContext で鳴らし、鳴り終わる時間（`tailSeconds()`）のあとでノードを外す。プレビューは1つだけ鳴らす。新しく鳴らすときと、スライダーを動かしたとき（input）は、`stopPreview()` で前の音を約20msでフェードアウトして止める（`render()` の出口にプレビューごとの GainNode を挟んである）。WAV は同じ `render()` を OfflineAudioContext（44.1kHz、2ch）に通して `encodeWav()` で 16bit PCM にする。鳴らす音と書き出す音を揃えるため、音の組み立ては `render()` の外に書かない
+  - `render(c, p)` が音を組み立てる。入口の GainNode から、そのままの音・ConvolverNode・DelayNode（帰還つき）に分けて `c.destination` へつなぐ。`play()` は AudioContext で鳴らし、鳴り終わる時間（`tailSeconds()`）のあとでノードを外す。鳴っている音は `voices`（古い順）で持ち、`render()` の出口に音ごとの GainNode を挟んである。編集画面の `play()` は1つだけ鳴らす。新しく鳴らすときと、スライダーを動かしたとき（input）は、`stopPreview()` で前の音を約20msでフェードアウトして止める。ボタン画面は `playLayered()` で鳴らし、1つ前の音は約30msで半分の音量に下げて余韻を残し、2つ以上前の音は止める（同時に多くても2つ。2026-12-08 にボタン画面だけこの仕様にした）。WAV は同じ `render()` を OfflineAudioContext（44.1kHz、2ch）に通して `encodeWav()` で 16bit PCM にする。鳴らす音と書き出す音を揃えるため、音の組み立ては `render()` の外に書かない
   - リバーブのインパルス応答は、mulberry32 の固定シード（左1・右2）のノイズを (1 - t/長さ)^2 で減らしたもの。長さごとにキャッシュする
+
+ボタン画面（2026-12-08）：URL に `?bube=`（`KEYS` の順の値をカンマでつないだもの）と `&name=` があると、編集画面（`main` と `.footer`）を隠し、そのブベだけを鳴らす大きなボタンを出す。保存したブベの各行の「ボタン」がこの URL へ移る。スマホの「ホーム画面に追加」で、ボタンだけが開くアイコンにするためのもの。
+
+- 設定は URL に入れる。localStorage から読まないので、iPhone でホーム画面のアプリと Safari の保存場所が分かれても動き、あとでブベを書き換えてもアイコンの音は変わらない。`KEYS` の順番や数を変えると、作り済みのアイコンの URL が読めなくなる（`parseBube()` は数が合わなければ編集画面を出す）。キーを足すときは、足りない分を DEFAULT で埋めるなど、古い URL を読めるようにする
+- ホーム画面用の設定は、ボタン画面のときだけ `setupHomeScreen()` が head に足す。manifest は data: URL で作り、`start_url` をその URL にする。アイコンは canvas で描いた PNG（黄色の丸に名前の1文字目）。ファイルは増やさない
+- 実機（iPhone・Android）で「ホーム画面に追加」を試したかは、まだ確かめていない
 
 [README.md](README.md) は GitHub 向けの説明。スライダーの範囲や保存の仕組みを変えたら、README の表も直す。
 

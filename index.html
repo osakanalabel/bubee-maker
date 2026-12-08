@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ブベメーカー</title>
 <style>
   :root {
@@ -85,7 +85,7 @@
   .banks { display: grid; gap: 8px; }
   .bank {
     display: grid;
-    grid-template-columns: 1.5em auto 1fr auto auto auto;
+    grid-template-columns: 1.5em auto 1fr auto auto auto auto;
     gap: 8px;
     align-items: center;
     background: var(--panel);
@@ -114,6 +114,45 @@
   }
   @media (min-width: 561px) {
     .bank .bank-actions { display: contents; }
+  }
+  /* ボタン画面（URL に ?bube= があるとき）。ブベ1つを鳴らす大きなボタンだけを出す */
+  body.button-mode main, body.button-mode .footer { display: none; }
+  .bm {
+    position: fixed;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: env(safe-area-inset-top) 24px env(safe-area-inset-bottom);
+  }
+  .bm[hidden] { display: none; }
+  .bm-play {
+    width: min(72vw, 64vh);
+    height: min(72vw, 64vh);
+    border-radius: 50%;
+    border: none;
+    background: var(--accent);
+    color: var(--accent-fg);
+    display: grid;
+    place-content: center;
+    gap: 4px;
+    padding: 16px;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none;
+    user-select: none;
+    box-shadow: 0 10px 40px rgba(245, 196, 0, 0.25);
+    transition: transform 0.06s;
+  }
+  .bm-play:active { transform: scale(0.95); }
+  .bm-icon { font-size: clamp(32px, 10vw, 64px); line-height: 1; }
+  .bm-name { font-size: clamp(22px, 7vw, 44px); line-height: 1.2; word-break: break-all; }
+  .bm-edit {
+    position: fixed;
+    top: calc(12px + env(safe-area-inset-top));
+    left: 16px;
+    color: var(--muted);
+    font-size: 13px;
+    text-decoration: none;
   }
 </style>
 </head>
@@ -153,6 +192,11 @@
     <label class="toggle"><input id="auto-play" type="checkbox">変更時に即再生</label>
   </div>
 </footer>
+
+<div id="bm" class="bm" hidden>
+  <a id="bm-edit" class="bm-edit" href="">編集へ</a>
+  <button id="bm-play" class="bm-play" type="button"><span class="bm-icon">▶</span><span id="bm-name" class="bm-name"></span></button>
+</div>
 
 <script>
   /**
@@ -297,33 +341,59 @@
     return nodes;
   }
 
-  /** 鳴っているプレビュー。{ out: 出口の GainNode, nodes: 外すノード, timer: 鳴り終わりに外すタイマー } */
-  let preview = null;
+  /**
+   * 鳴っている音（ボイス）。{ out: 出口の GainNode, nodes: 外すノード, timer: 鳴り終わりに外すタイマー }
+   * 古いものから順に並ぶ。編集画面では多くても1つ、ボタン画面では多くても2つ
+   */
+  let voices = [];
 
-  /** 鳴っているプレビューを止める。プツッと鳴らないよう、20ms ほどで音量を下げてから外す */
-  function stopPreview() {
-    if (!preview) return;
-    const { out, nodes, timer } = preview;
-    preview = null;
-    clearTimeout(timer);
-    out.gain.setTargetAtTime(0, ctx.currentTime, 0.005);
-    setTimeout(() => [out, ...nodes].forEach((n) => n.disconnect()), 60);
-  }
-
-  /** 鳴らす。前のプレビューが鳴っていたら止めてから鳴らす */
-  function play(p) {
+  function ensureContext() {
     if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
     if (ctx.state === 'suspended') ctx.resume();
-    stopPreview();
+  }
+
+  /** ボイスを1つ鳴らし始める。鳴り終わったら自分でノードを外し、voices からも抜ける */
+  function startVoice(p) {
     const out = ctx.createGain();
     out.connect(ctx.destination);
     const nodes = render(ctx, p, out);
-    const current = { out, nodes, timer: 0 };
-    current.timer = setTimeout(() => {
+    const voice = { out, nodes, timer: 0 };
+    voice.timer = setTimeout(() => {
       [out, ...nodes].forEach((n) => n.disconnect());
-      if (preview === current) preview = null;
+      voices = voices.filter((v) => v !== voice);
     }, tailSeconds(p) * 1000 + 200);
-    preview = current;
+    voices.push(voice);
+  }
+
+  /** ボイスを止める。プツッと鳴らないよう、20ms ほどで音量を下げてから外す */
+  function killVoice(voice) {
+    clearTimeout(voice.timer);
+    voices = voices.filter((v) => v !== voice);
+    voice.out.gain.setTargetAtTime(0, ctx.currentTime, 0.005);
+    setTimeout(() => [voice.out, ...voice.nodes].forEach((n) => n.disconnect()), 60);
+  }
+
+  /** 鳴っている音を全部止める（編集画面でスライダーを動かしたときなど） */
+  function stopPreview() {
+    if (ctx) [...voices].forEach(killVoice);
+  }
+
+  /** 編集画面で鳴らす。前の音は止めてから鳴らす */
+  function play(p) {
+    ensureContext();
+    stopPreview();
+    startVoice(p);
+  }
+
+  /**
+   * ボタン画面で鳴らす。1つ前の音は止めずに、30ms ほどで半分の音量に下げて余韻を残す。
+   * 2つ以上前の音は止める。同時に鳴るのは多くても2つなので、連打しても音が積み重なって割れにくい
+   */
+  function playLayered(p) {
+    ensureContext();
+    while (voices.length > 1) killVoice(voices[0]);
+    if (voices.length === 1) voices[0].out.gain.setTargetAtTime(0.5, ctx.currentTime, 0.01);
+    startVoice(p);
   }
 
   // ---------- WAV ----------
@@ -537,10 +607,18 @@
         update();
       });
 
-      actions.append(load, store, clear);
+      // このブベだけを鳴らすボタン画面へ移る（設定は URL に入れる）
+      const toButton = document.createElement('button');
+      toButton.type = 'button';
+      toButton.textContent = 'ボタン';
+      toButton.addEventListener('click', () => {
+        if (banks[i].p) location.href = bubeUrl(banks[i].p, banks[i].name.trim());
+      });
+
+      actions.append(load, store, toButton, clear);
       row.append(no, playBtn, name, actions);
       list.append(row);
-      bankRows.push({ row, playBtn, load, clear, name });
+      bankRows.push({ row, playBtn, load, clear, toButton, name });
     }
   }
 
@@ -550,6 +628,7 @@
       const empty = !b.p && !b.name;
       r.playBtn.disabled = !b.p;
       r.load.disabled = !b.p;
+      r.toButton.disabled = !b.p;
       r.clear.disabled = empty;
       r.row.classList.toggle('is-current', !!b.p && sameValues(b.p, p));
     });
@@ -616,6 +695,93 @@
   document.getElementById('play').addEventListener('click', () => play(current()));
   document.getElementById('wav').addEventListener('click', () => downloadWav(current()));
   setSliders(DEFAULT);
+
+  // ---------- ボタン画面 ----------
+  // URL の ?bube=（KEYS の順に値をカンマでつないだもの）と ?name= で、ブベ1つだけを鳴らす画面を出す。
+  // 設定が URL に入っているので、ホーム画面に追加したアイコンは、作った時点の音を鳴らし続ける
+
+  function bubeUrl(p, name) {
+    const u = new URL(location.href);
+    u.search = '';
+    u.hash = '';
+    // カンマは %2C にせず、そのまま残す（URL を読みやすくするため）
+    u.search = `?bube=${KEYS.map((k) => p[k]).join(',')}${name ? `&name=${encodeURIComponent(name)}` : ''}`;
+    return u.href;
+  }
+
+  function parseBube(text) {
+    if (!text) return null;
+    const values = text.split(',').map(Number);
+    if (values.length !== KEYS.length || !values.every(Number.isFinite)) return null;
+    return Object.fromEntries(KEYS.map((k, i) => [k, values[i]]));
+  }
+
+  /** ホーム画面のアイコン：背景に黄色の丸と名前の1文字目を描いた PNG */
+  function iconDataUrl(name, size) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = size;
+    const g = canvas.getContext('2d');
+    g.fillStyle = '#0f131b';
+    g.fillRect(0, 0, size, size);
+    g.fillStyle = '#f5c400';
+    g.beginPath();
+    g.arc(size / 2, size / 2, size * 0.4, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = '#2a2200';
+    g.font = `bold ${Math.round(size * 0.38)}px system-ui, "Hiragino Sans", "Yu Gothic UI", sans-serif`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(Array.from(name)[0] || 'ブ', size / 2, size / 2 + size * 0.02);
+    return canvas.toDataURL('image/png');
+  }
+
+  function addHead(tag, attrs) {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+    document.head.append(el);
+  }
+
+  /** ホーム画面に追加したとき、ブラウザのバーなしでこの画面だけが開くようにする */
+  function setupHomeScreen(name) {
+    const icon = iconDataUrl(name, 512);
+    addHead('meta', { name: 'apple-mobile-web-app-capable', content: 'yes' });
+    addHead('meta', { name: 'mobile-web-app-capable', content: 'yes' });
+    addHead('meta', { name: 'apple-mobile-web-app-title', content: name });
+    addHead('meta', { name: 'apple-mobile-web-app-status-bar-style', content: 'black' });
+    addHead('meta', { name: 'theme-color', content: '#0f131b' });
+    addHead('link', { rel: 'apple-touch-icon', href: icon });
+    const manifest = {
+      name,
+      short_name: name,
+      start_url: location.href,
+      scope: location.href,
+      display: 'standalone',
+      background_color: '#0f131b',
+      theme_color: '#0f131b',
+      icons: [{ src: icon, sizes: '512x512', type: 'image/png', purpose: 'any' }],
+    };
+    addHead('link', { rel: 'manifest', href: `data:application/manifest+json,${encodeURIComponent(JSON.stringify(manifest))}` });
+  }
+
+  function startButtonMode(p, name) {
+    document.body.classList.add('button-mode');
+    document.title = name;
+    document.getElementById('bm-name').textContent = name;
+    document.getElementById('bm').hidden = false;
+    // 編集画面は同じファイルの、クエリなしの URL（file:// でもフォルダ一覧にならないように）
+    const edit = new URL(location.href);
+    edit.search = '';
+    edit.hash = '';
+    document.getElementById('bm-edit').href = edit.href;
+    document.getElementById('bm-play').addEventListener('click', () => playLayered(p));
+    setupHomeScreen(name);
+  }
+
+  {
+    const query = new URLSearchParams(location.search);
+    const p = parseBube(query.get('bube'));
+    if (p) startButtonMode(p, (query.get('name') || '').trim().slice(0, 40) || 'ブベ');
+  }
 </script>
 </body>
 </html>
